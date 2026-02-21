@@ -1,0 +1,129 @@
+-- ============================================================
+-- KOMA HUB : ABSOLUTE FINAL (NO-DEATH EDITION)
+-- FIXED: SPEED, AUTO STEAL, NO-ANIM, SPIN
+-- ============================================================
+
+repeat task.wait() until game:IsLoaded()
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+-- [ CONFIG ]
+getgenv().Koma = {
+    Speed = false,
+    WalkspeedVal = 58,
+    StealVal = 30,
+    AutoSteal = false,
+    StealRadius = 18,
+    Unwalk = false, -- No-Anim
+    Spin = false,
+    SpinSpeed = 45,
+    InfJump = false
+}
+
+-- [ UI - xZn STYLE & DRAGGABLE ]
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+ScreenGui.Name = "KomaFinal"
+
+local Main = Instance.new("Frame", ScreenGui)
+Main.Size = UDim2.new(0, 400, 0, 500)
+Main.Position = UDim2.new(0.5, -200, 0.5, -250)
+Main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+Main.BorderSizePixel = 0
+Instance.new("UICorner", Main)
+local Stroke = Instance.new("UIStroke", Main); Stroke.Color = Color3.fromRGB(130, 0, 255); Stroke.Thickness = 2
+
+local Header = Instance.new("Frame", Main)
+Header.Size = UDim2.new(1, 0, 0, 40); Header.BackgroundTransparency = 1
+local Title = Instance.new("TextLabel", Header)
+Title.Size = UDim2.new(1, 0, 1, 0); Title.Text = "KOMA HUB | ABSOLUTE"; Title.TextColor3 = Color3.new(1,1,1); Title.Font = "GothamBold"; Title.TextSize = 16
+
+local Scroll = Instance.new("ScrollingFrame", Main)
+Scroll.Size = UDim2.new(1, -20, 1, -60); Scroll.Position = UDim2.new(0, 10, 0, 50); Scroll.BackgroundTransparency = 1; Scroll.ScrollBarThickness = 0
+Instance.new("UIListLayout", Scroll).Padding = UDim.new(0, 10)
+
+-- [ TOGGLE CREATOR ]
+local function AddToggle(txt, var)
+    local b = Instance.new("TextButton", Scroll)
+    b.Size = UDim2.new(1, 0, 0, 40); b.BackgroundColor3 = Color3.fromRGB(25, 25, 25); b.Text = "  " .. txt
+    b.TextColor3 = Color3.new(0.7, 0.7, 0.7); b.Font = "Gotham"; b.TextSize = 14; b.TextXAlignment = "Left"
+    Instance.new("UICorner", b)
+    
+    local indicator = Instance.new("Frame", b)
+    indicator.Size = UDim2.new(0, 10, 0, 10); indicator.Position = UDim2.new(1, -25, 0.5, -5); indicator.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    Instance.new("UICorner", indicator)
+
+    b.MouseButton1Click:Connect(function()
+        getgenv().Koma[var] = not getgenv().Koma[var]
+        indicator.BackgroundColor3 = getgenv().Koma[var] and Color3.fromRGB(130, 0, 255) or Color3.fromRGB(50, 50, 50)
+        b.TextColor3 = getgenv().Koma[var] and Color3.new(1,1,1) or Color3.new(0.7, 0.7, 0.7)
+    end)
+end
+
+AddToggle("Auto Steal (No Lag)", "AutoSteal")
+AddToggle("Unwalk (No-Anim)", "Unwalk")
+AddToggle("Speed Boost (Smooth)", "Speed")
+AddToggle("Spin Bot", "Spin")
+AddToggle("Infinite Jump", "InfJump")
+
+-- [ CORE LOGIC - FIXED PHYSICS ]
+RunService.PostSimulation:Connect(function()
+    local char = LocalPlayer.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum then return end
+
+    -- NO-ANIM (UNWALK) - Csak az animációt lövi le, nem a fizikai mozgást
+    if getgenv().Koma.Unwalk then
+        hum.WalkSpeed = 0
+        for _, t in pairs(hum:GetPlayingAnimationTracks()) do t:Stop(0) end
+    end
+
+    -- SPEED - Nem WalkSpeed-et állítunk (az öl meg), hanem CFrame lerp-et
+    if getgenv().Koma.Speed and hum.MoveDirection.Magnitude > 0 then
+        local targetSpeed = LocalPlayer:GetAttribute("Stealing") and getgenv().Koma.StealVal or getgenv().Koma.WalkspeedVal
+        hrp.CFrame = hrp.CFrame + (hum.MoveDirection * (targetSpeed / 100))
+    end
+
+    -- SPIN - Stabilizált pörgés
+    if getgenv().Koma.Spin then
+        hrp.CFrame = hrp.CFrame * CFrame.Angles(0, math.rad(getgenv().Koma.SpinSpeed), 0)
+    end
+end)
+
+-- [ AUTO STEAL - SERVER SIDED PROMPT FIRE ]
+task.spawn(function()
+    while task.wait(0.05) do
+        if getgenv().Koma.AutoSteal then
+            pcall(function()
+                local hrp = LocalPlayer.Character.HumanoidRootPart
+                for _, p in pairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character then
+                        local d = (p.Character:GetPivot().Position - hrp.Position).Magnitude
+                        if d <= getgenv().Koma.StealRadius then
+                            for _, v in pairs(p.Character:GetDescendants()) do
+                                if v:IsA("ProximityPrompt") then fireproximityprompt(v) end
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- [ DRAGGABLE GUI ]
+local d, dS, sP
+Header.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then d = true; dS = i.Position; sP = Main.Position end end)
+UserInputService.InputChanged:Connect(function(i) if d and i.UserInputType == Enum.UserInputType.MouseMovement then local delta = i.Position - dS; Main.Position = UDim2.new(sP.X.Scale, sP.X.Offset + delta.X, sP.Y.Scale, sP.Y.Offset + delta.Y) end end)
+UserInputService.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then d = false end end)
+
+-- [ TOGGLE UI ]
+UserInputService.InputBegan:Connect(function(i)
+    if i.KeyCode == Enum.KeyCode.RightControl then ScreenGui.Enabled = not ScreenGui.Enabled end
+    if i.KeyCode == Enum.KeyCode.Space and getgenv().Koma.InfJump then hum:ChangeState(3) end
+end)
+
+print("Koma Absolute Final Loaded - USE RIGHT CONTROL")
